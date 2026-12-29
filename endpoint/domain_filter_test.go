@@ -1104,15 +1104,21 @@ func TestDomainFilterMatchParentRegex(t *testing.T) {
 			want:   false,
 		},
 		{
-			name:           "exclusion regex rejects excluded domain",
+			name:           "exclusion regex accepts excluded parent when a child is still allowed",
 			regexExclusion: `^internal\.example\.com$`,
 			domain:         "internal.example.com",
-			want:           false,
+			want:           true,
 		},
 		{
-			name:           "exclusion regex rejects excluded domain with trailing dot",
+			name:           "exclusion regex accepts excluded parent with trailing dot when a child is still allowed",
 			regexExclusion: `^internal\.example\.com$`,
 			domain:         "internal.example.com.",
+			want:           true,
+		},
+		{
+			name:           "exclusion regex rejects parent when the name and its children are excluded",
+			regexExclusion: `(^|\.)internal\.example\.com$`,
+			domain:         "internal.example.com",
 			want:           false,
 		},
 		{
@@ -1135,11 +1141,11 @@ func TestDomainFilterMatchParentRegex(t *testing.T) {
 			want:           true,
 		},
 		{
-			name:           "combined regex rejects excluded parent domain",
+			name:           "combined regex accepts parent whose child is not excluded",
 			regex:          `\.example\.com$`,
 			regexExclusion: `^example\.com$`,
 			domain:         "example.com",
-			want:           false,
+			want:           true,
 		},
 		{
 			name:           "combined regex rejects unrelated domain",
@@ -1149,16 +1155,61 @@ func TestDomainFilterMatchParentRegex(t *testing.T) {
 			want:           false,
 		},
 		{
-			name:           "combined regex rejects parent excluded by pattern",
+			name:           "combined regex accepts parent of included prod child",
 			regex:          `\.prod\.example\.com$`,
 			regexExclusion: `^example\.com$`,
 			domain:         "example.com",
-			want:           false,
+			want:           true,
 		},
 		{
 			name:   "empty regex filters keep match-all parent behavior",
 			domain: "example.com",
 			want:   true,
+		},
+		{
+			name:           "inclusion and exclusion of the same suffix reject the parent",
+			regex:          `\.example\.com$`,
+			regexExclusion: `\.example\.com$`,
+			domain:         "example.com",
+			want:           false,
+		},
+		{
+			name:   "alternation inclusion matches parent of api or web",
+			regex:  `^(api|web)\.example\.com$`,
+			domain: "example.com",
+			want:   true,
+		},
+		{
+			name:   "alternation inclusion rejects unrelated parent",
+			regex:  `^(api|web)\.example\.com$`,
+			domain: "example.org",
+			want:   false,
+		},
+		{
+			name:   "character class inclusion matches parent of numbered service",
+			regex:  `^svc-[0-9]+\.example\.com$`,
+			domain: "example.com",
+			want:   true,
+		},
+		{
+			name:           "character class still matches parent when only svc-0 is excluded",
+			regex:          `^svc-[0-9]+\.example\.com$`,
+			regexExclusion: `^svc-0\.example\.com$`,
+			domain:         "example.com",
+			want:           true,
+		},
+		{
+			name:           "character class rejects parent when every numbered service is excluded",
+			regex:          `^svc-[0-9]+\.example\.com$`,
+			regexExclusion: `^svc-[0-9]+\.example\.com$`,
+			domain:         "example.com",
+			want:           false,
+		},
+		{
+			name:           "exclusion-only suffix rejects parent whose children are all excluded",
+			regexExclusion: `\.example\.com$`,
+			domain:         "example.com",
+			want:           false,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
